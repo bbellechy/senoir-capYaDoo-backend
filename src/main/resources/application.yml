@@ -1,0 +1,35 @@
+server:
+  port: 8080
+  address: 0.0.0.0
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+info:
+  app:
+    name: MySpringApp
+    description: Demo Spring Boot App
+    version: 1.0.0
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5555/mydb #for local
+#    url: jdbc:postgresql://postgres:5432/mydb #ตอนรันใน kind
+    username: myuser
+    password: mypass
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: none   # ใช้ none ถ้าตารางมีอยู่แล้ว / ใช้ update ถ้าต้องการให้ Spring แก้ schema ให้อัตโนมัติ
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+jwt:
+  secret: b9AtmbKssOucpmuFBpnu630OU0Kzd7YJL4CYb5LMKLmjqIYVzZbRHZgRECBcUs70
+  expiration-ms: 2592000000   # 30 วัน (30 * 24 * 60 * 60 * 1000)

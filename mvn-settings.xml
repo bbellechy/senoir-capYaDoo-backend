@@ -1,0 +1,23 @@
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0
+                              https://maven.apache.org/xsd/settings-1.0.0.xsd">
+
+    <servers>
+        <server>
+<!--            <id>my-private-repo</id>-->
+<!--            <username>${env.REPO_USER}</username>-->
+<!--            <password>${env.REPO_PASS}</password>-->
+        </server>
+    </servers>
+
+    <mirrors>
+        <!-- ใช้ mirror ของ Nexus/Artifactory -->
+        <mirror>
+            <id>my-nexus</id>
+            <name>My Nexus Mirror</name>
+            <url>https://nexus.example.com/repository/maven-public/</url>
+            <mirrorOf>*</mirrorOf>
+        </mirror>
+    </mirrors>
+</settings>
