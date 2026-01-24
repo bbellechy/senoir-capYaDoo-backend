@@ -6,21 +6,13 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.time.LocalTime;
+import java.util.List;
 import java.util.UUID;
 
-@Getter
-@Setter
-public class NotificationRequest {
+public record NotificationRequest(
+        String medicationName,
+        Integer[] days,
+        String[] times,
+        Boolean isActive
+) {}
 
-    @NotBlank
-    private String medicationName;
-
-    @NotNull
-    private LocalTime notifyTime;
-
-    @NotBlank
-    private String notifyDays; // MON,TUE,WED
-
-    @NotNull
-    private UUID userId;
-}
