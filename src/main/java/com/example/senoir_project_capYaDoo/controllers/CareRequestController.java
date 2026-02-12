@@ -2,6 +2,7 @@ package com.example.senoir_project_capYaDoo.controllers;
 
 import com.example.senoir_project_capYaDoo.dto.CareRequest.CareRequestCreateRequest;
 import com.example.senoir_project_capYaDoo.dto.CareRequest.CareRequestResponse;
+import com.example.senoir_project_capYaDoo.dto.CareRequest.CareSentRequestResponse;
 import com.example.senoir_project_capYaDoo.service.CareRequestService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -34,6 +35,14 @@ public class CareRequestController {
         );
     }
 
+    // caregiver ดูคำขอที่ตัวเองส่งออกไป ว่าส่งไปหาใครแล้วบ้าง (PENDING)
+    @GetMapping("/sent-requests")
+    public ResponseEntity<List<CareSentRequestResponse>> getSentRequests() {
+        return ResponseEntity.ok(
+                careRequestService.getSentPendingRequests()
+        );
+    }
+
     // patient ตอบรับ / ปฏิเสธ
     @PostMapping("/requests/{id}/respond")
     public ResponseEntity<Void> respond(
@@ -41,6 +50,15 @@ public class CareRequestController {
             @RequestParam boolean accept
     ) {
         careRequestService.respond(id, accept);
+        return ResponseEntity.ok().build();
+    }
+
+    // caregiver ยกเลิกคำขอที่ส่งไป
+    @DeleteMapping("/sent-requests/{id}")
+    public ResponseEntity<Void> cancelSentRequest(
+            @PathVariable UUID id
+    ) {
+        careRequestService.cancelSentRequest(id);
         return ResponseEntity.ok().build();
     }
 }

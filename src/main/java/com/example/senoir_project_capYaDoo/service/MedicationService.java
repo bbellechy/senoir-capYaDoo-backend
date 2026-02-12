@@ -9,7 +9,10 @@ import com.example.senoir_project_capYaDoo.repository.MedicationRepository;
 import com.example.senoir_project_capYaDoo.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -23,6 +26,18 @@ public class MedicationService {
     private final UserRepository userRepository;
 
     public MedicationsEntity createMedication(MedicationRequest request) {
+        if (request.getUserId() == null) {
+            throw new IllegalArgumentException("userId is required");
+        }
+        if (request.getDays() == null || request.getDays().isEmpty()) {
+            throw new IllegalArgumentException("days is required (1=Mon ... 7=Sun)");
+        }
+        if (request.getRemainingQuantity() == null) {
+            throw new IllegalArgumentException("remainingQuantity is required");
+        }
+        if (request.getIntakePeriods() == null || request.getIntakePeriods().isEmpty()) {
+            throw new IllegalArgumentException("intakePeriods is required (MORNING/NOON/EVENING/BEDTIME)");
+        }
 
         MedicationsEntity medication = new MedicationsEntity();
         medication.setUserId(request.getUserId());
@@ -32,6 +47,25 @@ public class MedicationService {
         medication.setTimesPerDay(request.getTimesPerDay());
         medication.setIntakeTiming(request.getIntakeTiming());
         medication.setExpiryDate(request.getExpiryDate());
+        medication.setRecommendation(request.getRecommendation());
+        medication.setNotes(request.getNotes());
+        medication.setDays(
+                request.getDays().toArray(new Integer[0])
+        );
+
+        medication.setRemainingQuantity(
+                request.getRemainingQuantity()
+        );
+
+        medication.setStartDate(
+                request.getStartDate() != null
+                        ? request.getStartDate()
+                        : LocalDate.now()
+        );
+
+        medication.setEndDate(request.getEndDate());
+        medication.setIsActive(true);
+        medication.setDeletedAt(null);
 
         // List<Enum> → CSV (เช่น MORNING,EVENING)
         String periods = request.getIntakePeriods()
@@ -67,6 +101,23 @@ public class MedicationService {
         medication.setTimesPerDay(request.getTimesPerDay());
         medication.setIntakeTiming(request.getIntakeTiming());
         medication.setExpiryDate(request.getExpiryDate());
+        medication.setRecommendation(request.getRecommendation());
+        medication.setNotes(request.getNotes());
+
+        if (request.getDays() != null) {
+            medication.setDays(
+                    request.getDays().toArray(new Integer[0])
+            );
+        }
+
+        if (request.getRemainingQuantity() != null) {
+            medication.setRemainingQuantity(
+                    request.getRemainingQuantity()
+            );
+        }
+
+        medication.setStartDate(request.getStartDate());
+        medication.setEndDate(request.getEndDate());
 
         String periods = request.getIntakePeriods()
                 .stream()
@@ -77,20 +128,50 @@ public class MedicationService {
         return medicationRepository.save(medication);
     }
 
+//    public void deleteMedication(UUID medicationId) {
+//        medicationRepository.deleteById(medicationId);
+//    }
+    @Transactional
     public void deleteMedication(UUID medicationId) {
-        medicationRepository.deleteById(medicationId);
+
+        MedicationsEntity medication = medicationRepository
+                .findById(medicationId)
+                .orElseThrow(() -> new RuntimeException("Medication not found"));
+
+        medication.setIsActive(false);
+        medication.setDeletedAt(LocalDateTime.now());
+        medication.setEndDate(LocalDate.now()); // วันนี้ยังเห็น
+
+        medicationRepository.save(medication);
     }
 
     public List<MedicationsEntity> searchMedication(UUID userId, String keyword) {
+
+        List<MedicationsEntity> meds;
+
         if (keyword == null || keyword.isBlank()) {
-            return medicationRepository.findByUserId(userId);
+            meds = medicationRepository.findByUserIdAndIsActiveTrue(userId);
+        } else {
+            meds = medicationRepository
+                    .findByUserIdAndNameContainingIgnoreCase(userId, keyword)
+                    .stream()
+                    .filter(MedicationsEntity::getIsActive)
+                    .toList();
         }
-        return medicationRepository
-                .findByUserIdAndNameContainingIgnoreCase(userId, keyword);
+
+        return meds;
     }
 
 //    public List<MedicationsEntity> getMedicationsByUser(UUID user) {
 //        return medicationRepository.findByUserId(user);
 //    }
+
+    public MedicationsEntity getMedicationById(UUID medicationId, UUID userId) {
+
+        return medicationRepository
+                .findByIdAndUserId(medicationId, userId)
+                .orElseThrow(() ->
+                        new RuntimeException("Medication not found"));
+    }
 
 }

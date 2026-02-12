@@ -53,7 +53,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
                     // ⭐ 3️⃣ ใส่ userId ลง request (สำคัญมาก)
                     request.setAttribute("userId", user.getId());
-
+                    request.setAttribute("username", username);
                     // 4️⃣ set Authentication (ของเดิมคุณ)
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(

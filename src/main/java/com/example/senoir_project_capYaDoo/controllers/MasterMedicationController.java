@@ -1,6 +1,6 @@
 package com.example.senoir_project_capYaDoo.controllers;
 
-import com.example.senoir_project_capYaDoo.dto.MedicationName.MedicationNameResponse;
+import com.example.senoir_project_capYaDoo.dto.MedicationName.MasterMedicationNameResponse;
 import com.example.senoir_project_capYaDoo.dto.SearchMedication.MedicationSearchResponse;
 import com.example.senoir_project_capYaDoo.service.MasterMedicationService;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +26,7 @@ public class MasterMedicationController {
     }
 
     @GetMapping
-    public ResponseEntity<List<MedicationNameResponse>> getAllMedications() {
+    public ResponseEntity<List<MasterMedicationNameResponse>> getAllMedications() {
         return ResponseEntity.ok(masterMedicationService.getAllMedicationNames());
     }
 }

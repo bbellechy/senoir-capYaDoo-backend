@@ -16,4 +16,10 @@ public interface MedicationRepository extends JpaRepository<MedicationsEntity, U
     void deleteById(UUID id);
 
     List<MedicationsEntity> findByUserIdAndNameContainingIgnoreCase(UUID userId, String name);
+
+    List<MedicationsEntity> findByUserIdAndIsActiveTrue(UUID userId);
+
+    Optional<MedicationsEntity> findByUserIdAndMasterMedicationEntity_Id(UUID userId, UUID masterMedicationId);
+
+    List<MedicationsEntity> findByUserIdAndMasterMedicationEntity_IdIn(UUID userId, java.util.Set<UUID> masterMedicationIds);
 }

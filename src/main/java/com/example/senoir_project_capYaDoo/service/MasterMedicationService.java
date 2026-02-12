@@ -1,6 +1,6 @@
 package com.example.senoir_project_capYaDoo.service;
 
-import com.example.senoir_project_capYaDoo.dto.MedicationName.MedicationNameResponse;
+import com.example.senoir_project_capYaDoo.dto.MedicationName.MasterMedicationNameResponse;
 import com.example.senoir_project_capYaDoo.dto.SearchMedication.MedicationSearchResponse;
 import com.example.senoir_project_capYaDoo.entity.MasterMedicationEntity;
 import com.example.senoir_project_capYaDoo.repository.MasterMedicationRepository;
@@ -35,12 +35,12 @@ public class MasterMedicationService {
         }).collect(Collectors.toList());
 
     }
-    public List<MedicationNameResponse> getAllMedicationNames() {
+    public List<MasterMedicationNameResponse> getAllMedicationNames() {
 
         List<MasterMedicationEntity> medications = masterMedicationRepository.findAll();
 
         return medications.stream()
-                .map(med -> new MedicationNameResponse(
+                .map(med -> new MasterMedicationNameResponse(
                         med.getId(),
                         med.getTradenameTh(),
                         med.getTradenameEn()

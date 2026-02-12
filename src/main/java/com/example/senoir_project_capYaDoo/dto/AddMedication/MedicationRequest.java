@@ -21,8 +21,15 @@ public class MedicationRequest {
 
     private IntakeTiming intakeTiming;
     private List<IntakePeriod> intakePeriods;
+    private List<Integer> days;          // 1-7 (Mon-Sun)
+    private Integer remainingQuantity;
+    private LocalDate startDate;
+    private LocalDate endDate;
 
     private LocalDate expiryDate;
+    private String recommendation;
+    private String notes;
+
     private UUID userId;
     private UUID masterId;
 }

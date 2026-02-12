@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -38,5 +39,23 @@ public class CareRelationshipService {
                         req.getPatient().getFullName()
                 ))
                 .toList();
+    }
+
+    public void deletePatient(UUID patientId) {
+
+        // คนที่ login = caregiver
+        UsersEntity caregiver = securityUtil.getCurrentUser();
+
+        // หา care request ที่เป็น ACCEPTED
+        CareRequestEntity careRequest = careRequestRepository
+                .findByCaregiverIdAndPatientIdAndStatus(
+                        caregiver.getId(),
+                        patientId,
+                        RequestStatus.ACCEPTED
+                )
+                .orElseThrow(() -> new RuntimeException("Care relationship not found"));
+
+        // ลบความสัมพันธ์
+        careRequestRepository.delete(careRequest);
     }
 }

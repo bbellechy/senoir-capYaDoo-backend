@@ -10,5 +10,5 @@ public interface NotificationRepository
         extends JpaRepository<NotificationSetting, UUID> {
 
     List<NotificationSetting> findByUserId(UUID userId);
+    List<NotificationSetting> findByUserIdAndIsActiveTrue(UUID userId);
 }
-

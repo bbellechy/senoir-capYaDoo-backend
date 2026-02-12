@@ -6,6 +6,7 @@ import com.example.senoir_project_capYaDoo.entity.UsersEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface CareRequestRepository
@@ -20,5 +21,10 @@ public interface CareRequestRepository
             UsersEntity caregiver,
             RequestStatus status
     );
-}
 
+    Optional<CareRequestEntity> findByCaregiverIdAndPatientIdAndStatus(
+            UUID caregiverId,
+            UUID patientId,
+            RequestStatus status
+    );
+}

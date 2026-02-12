@@ -2,6 +2,7 @@ package com.example.senoir_project_capYaDoo.service;
 
 import com.example.senoir_project_capYaDoo.constants.RequestStatus;
 import com.example.senoir_project_capYaDoo.dto.CareRequest.CareRequestResponse;
+import com.example.senoir_project_capYaDoo.dto.CareRequest.CareSentRequestResponse;
 import com.example.senoir_project_capYaDoo.entity.CareRequestEntity;
 import com.example.senoir_project_capYaDoo.entity.UsersEntity;
 import com.example.senoir_project_capYaDoo.repository.CareRequestRepository;
@@ -53,6 +54,22 @@ public class CareRequestService {
                 .toList();
     }
 
+    // 2️⃣ caregiver ดูคำขอที่ส่งออกไป (รอ patient ตอบรับ)
+    public List<CareSentRequestResponse> getSentPendingRequests() {
+
+        UsersEntity caregiver = securityUtil.getCurrentUser();
+
+        return careRequestRepository
+                .findByCaregiverAndStatus(caregiver, RequestStatus.PENDING)
+                .stream()
+                .map(r -> new CareSentRequestResponse(
+                        r.getId(),
+                        r.getPatient().getUsername(),
+                        r.getStatus().name()
+                ))
+                .toList();
+    }
+
     // 3️⃣ patient ตอบรับ / ปฏิเสธ
     public void respond(UUID requestId, boolean accept) {
 
@@ -72,6 +89,26 @@ public class CareRequestService {
 
         careRequestRepository.save(request);
     }
+
+    // 4️⃣ caregiver ยกเลิกคำขอที่ส่งไป
+    public void cancelSentRequest(UUID requestId) {
+
+        UsersEntity caregiver = securityUtil.getCurrentUser();
+
+        CareRequestEntity request = careRequestRepository.findById(requestId)
+                .orElseThrow(() -> new RuntimeException("Request not found"));
+
+        // 🔐 เช็คสิทธิ์ - เฉพาะ caregiver ที่ส่งคำขอเท่านั้น
+        if (!request.getCaregiver().getId().equals(caregiver.getId())) {
+            throw new RuntimeException("Unauthorized");
+        }
+
+        // ตรวจสอบว่าเป็น PENDING เท่านั้น
+        if (request.getStatus() != RequestStatus.PENDING) {
+            throw new RuntimeException("Cannot cancel non-pending request");
+        }
+
+        // ลบคำขอ
+        careRequestRepository.delete(request);
+    }
 }
-
-

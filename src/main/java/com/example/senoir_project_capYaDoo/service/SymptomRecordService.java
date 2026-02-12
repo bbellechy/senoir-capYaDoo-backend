@@ -19,14 +19,31 @@ public class SymptomRecordService {
 
     /* CREATE */
     public SymptomRecordResponse create(SymptomRecordRequest req) {
-        return save(req);
+        SymptomRecordEntity e = new SymptomRecordEntity();
+        e.setRecordDate(req.getDate());
+        e.setRecordTime(req.getTime());
+        e.setMedicationName(req.getMedicationName());
+        e.setSeverityLevel(req.getSeverityLevel());
+        e.setSymptom(req.getSymptom());
+        e.setUserId(req.getUserId());
+
+        return toResponse(symptomRecordRepository.save(e));
     }
 
     /* UPDATE */
     public SymptomRecordResponse update(UUID id, SymptomRecordRequest req) {
-        symptomRecordRepository.findById(id)
+        SymptomRecordEntity e = symptomRecordRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Record not found"));
-        return save(req);
+
+        // Update existing entity instead of creating a new row (preserve id)
+        e.setRecordDate(req.getDate());
+        e.setRecordTime(req.getTime());
+        e.setMedicationName(req.getMedicationName());
+        e.setSeverityLevel(req.getSeverityLevel());
+        e.setSymptom(req.getSymptom());
+        // Preserve original userId to avoid accidental reassignment
+
+        return toResponse(symptomRecordRepository.save(e));
     }
 
     /* DELETE */
@@ -54,20 +71,6 @@ public class SymptomRecordService {
                 .orElseThrow(() -> new RuntimeException("Symptom not found"));
 
         return List.of(toResponse(entity));
-    }
-
-    /* ===== Helper ===== */
-
-    private SymptomRecordResponse save(SymptomRecordRequest req) {
-        SymptomRecordEntity e = new SymptomRecordEntity();
-        e.setRecordDate(req.getDate());
-        e.setRecordTime(req.getTime());
-        e.setMedicationName(req.getMedicationName());
-        e.setSeverityLevel(req.getSeverityLevel());
-        e.setSymptom(req.getSymptom());
-        e.setUserId(req.getUserId());
-
-        return toResponse(symptomRecordRepository.save(e));
     }
 
     private SymptomRecordResponse toResponse(SymptomRecordEntity e) {

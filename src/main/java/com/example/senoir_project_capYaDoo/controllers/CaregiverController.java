@@ -4,11 +4,10 @@ import com.example.senoir_project_capYaDoo.dto.CaregiverPatient.CaregiverPatient
 import com.example.senoir_project_capYaDoo.service.CareRelationshipService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/caregiver")
@@ -22,5 +21,13 @@ public class CaregiverController {
         return ResponseEntity.ok(
                 careRelationshipService.getMyPatients()
         );
+    }
+
+    @DeleteMapping("/patients/{patientId}")
+    public ResponseEntity<Void> deletePatient(
+            @PathVariable UUID patientId
+    ) {
+        careRelationshipService.deletePatient(patientId);
+        return ResponseEntity.noContent().build(); // 204
     }
 }
