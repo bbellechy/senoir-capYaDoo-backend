@@ -14,6 +14,8 @@ import com.example.senoir_project_capYaDoo.entity.MedicationBoxItemEntity;
 import com.example.senoir_project_capYaDoo.repository.CareRequestRepository;
 import com.example.senoir_project_capYaDoo.repository.MasterMedicationRepository;
 import com.example.senoir_project_capYaDoo.repository.MedicationBoxRepository;
+import com.example.senoir_project_capYaDoo.repository.MedicationRepository;
+import com.example.senoir_project_capYaDoo.entity.MedicationsEntity;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
@@ -35,6 +37,7 @@ public class MedicationBoxService {
 
     private final MedicationBoxRepository medicationBoxRepository;
     private final MasterMedicationRepository masterMedicationRepository;
+    private final MedicationRepository medicationRepository;
     private final CareRequestRepository careRequestRepository;
 
     /* ================= CREATE ================= */
@@ -74,8 +77,8 @@ public class MedicationBoxService {
                 if (itemReq.getMasterMedicationId() != null) {
                     MasterMedicationEntity masterMed = masterMedicationRepository.findById(itemReq.getMasterMedicationId())
                             .orElseThrow(() -> new IllegalArgumentException(
-                                    "Master medication not found with ID: " + itemReq.getMasterMedicationId() + 
-                                    ". Please ensure the medication exists in master_medications table."));
+                                    "Master medication not found with ID: " + itemReq.getMasterMedicationId() +
+                                            ". Please ensure the medication exists in master_medications table."));
                     item.setMasterMedication(masterMed);
                 }
                 // ถ้าไม่มี masterMedicationId แต่มี medicationName → ใช้ชื่อที่ user พิมพ์เอง
@@ -102,7 +105,7 @@ public class MedicationBoxService {
     public List<MedicationBoxResponse> getAllByUser(UUID userId, UUID requesterId) {
         // ตรวจสอบสิทธิ์: ต้องเป็นเจ้าของหรือ caregiver
         validateAccess(userId, requesterId);
-        
+
         return medicationBoxRepository.findAllByCreatedBy(userId)
                 .stream()
                 .map(this::mapToResponse)
@@ -169,8 +172,8 @@ public class MedicationBoxService {
                 if (itemReq.getMasterMedicationId() != null) {
                     MasterMedicationEntity masterMed = masterMedicationRepository.findById(itemReq.getMasterMedicationId())
                             .orElseThrow(() -> new IllegalArgumentException(
-                                    "Master medication not found with ID: " + itemReq.getMasterMedicationId() + 
-                                    ". Please ensure the medication exists in master_medications table."));
+                                    "Master medication not found with ID: " + itemReq.getMasterMedicationId() +
+                                            ". Please ensure the medication exists in master_medications table."));
                     item.setMasterMedication(masterMed);
                 }
                 // ถ้าไม่มี masterMedicationId แต่มี medicationName → ใช้ชื่อที่ user พิมพ์เอง
@@ -211,6 +214,7 @@ public class MedicationBoxService {
             UUID boxId,
             UUID masterMedicationId,
             String medicationName,
+            UUID medicationId,
             UUID userId
     ) {
         MedicationBoxEntity box = medicationBoxRepository
@@ -221,13 +225,48 @@ public class MedicationBoxService {
         MedicationBoxItemEntity item = new MedicationBoxItemEntity();
         item.setBox(box);
 
+        // ถ้ามี medicationId → หา user medication และใช้ masterMedicationId หรือ medicationName
+        if (medicationId != null) {
+            MedicationsEntity userMed = medicationRepository.findByIdAndUserId(medicationId, userId)
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "User medication not found with ID: " + medicationId +
+                                    ". Please ensure the medication exists in medications table."));
+
+            // ถ้า user medication มี masterMedicationEntity → ใช้ masterMedicationId
+            if (userMed.getMasterMedicationEntity() != null) {
+                UUID masterId = userMed.getMasterMedicationEntity().getId();
+
+                // Check if already exists
+                boolean exists = box.getItems().stream()
+                        .anyMatch(i -> i.getMasterMedication() != null
+                                && i.getMasterMedication().getId().equals(masterId));
+                if (exists) {
+                    return mapToResponse(box);
+                }
+
+                item.setMasterMedication(userMed.getMasterMedicationEntity());
+            } else {
+                // ถ้าไม่มี masterMedicationEntity → ใช้ medicationName
+                String medName = userMed.getName();
+
+                // Check if already exists (by name)
+                boolean exists = box.getItems().stream()
+                        .anyMatch(i -> i.getMedicationName() != null
+                                && i.getMedicationName().equals(medName));
+                if (exists) {
+                    return mapToResponse(box);
+                }
+
+                item.setMedicationName(medName);
+            }
+        }
         // ถ้ามี masterMedicationId → ใช้ master_medication
-        if (masterMedicationId != null) {
+        else if (masterMedicationId != null) {
             // Validate master medication exists before proceeding
             MasterMedicationEntity masterMed = masterMedicationRepository.findById(masterMedicationId)
                     .orElseThrow(() -> new IllegalArgumentException(
-                            "Master medication not found with ID: " + masterMedicationId + 
-                            ". Please ensure the medication exists in master_medications table."));
+                            "Master medication not found with ID: " + masterMedicationId +
+                                    ". Please ensure the medication exists in master_medications table."));
 
             // Check if already exists
             boolean exists = box.getItems().stream()
@@ -252,17 +291,26 @@ public class MedicationBoxService {
 
             item.setMedicationName(medicationName);
         }
-        // ถ้าไม่มีทั้งสอง → error
+        // ถ้าไม่มีทั้งสาม → error
         else {
-            throw new RuntimeException("Either masterMedicationId or medicationName must be provided");
+            throw new RuntimeException("Either medicationId, masterMedicationId, or medicationName must be provided");
         }
 
         box.getItems().add(item);
-        
+
         // Save the box (which will cascade save the item)
         // This ensures the masterMedication reference is properly persisted
         box = medicationBoxRepository.save(box);
-        
+
+        // Flush to ensure the save is committed to the database
+        medicationBoxRepository.flush();
+
+        // Refresh the entity to ensure items are loaded
+        // Query again to get fresh data with items loaded
+        box = medicationBoxRepository.findByIdAndCreatedBy(boxId, userId)
+                .orElseThrow(() ->
+                        new RuntimeException("No permission or medication box not found"));
+
         return mapToResponse(box);
     }
 
@@ -281,7 +329,7 @@ public class MedicationBoxService {
         // Remove item from collection
         boolean removed = box.getItems()
                 .removeIf(item -> item.getId().equals(itemId));
-        
+
         if (!removed) {
             throw new RuntimeException("Medication item not found in box: " + itemId);
         }
@@ -301,10 +349,17 @@ public class MedicationBoxService {
         if (items == null) {
             items = new HashSet<>();
         }
-        
+
+        // Force initialization of items collection to avoid lazy loading issues
+        int itemsSize = items.size();
+        System.out.println("DEBUG: Box " + box.getId() + " has " + itemsSize + " items");
+
         Set<MedicationNameResponse> medications = items
                 .stream()
                 .map(item -> {
+                    System.out.println("DEBUG: Processing item " + item.getId() +
+                            ", masterMed: " + (item.getMasterMedication() != null ? item.getMasterMedication().getId() : "null") +
+                            ", name: " + item.getMedicationName());
                     // ถ้ามี masterMedication → ใช้ชื่อจาก master
                     if (item.getMasterMedication() != null) {
                         MasterMedicationEntity masterMed = item.getMasterMedication();
@@ -333,6 +388,11 @@ public class MedicationBoxService {
                 })
                 .collect(Collectors.toSet());
 
+        System.out.println("DEBUG: Medications Set size: " + medications.size());
+        medications.forEach(med -> {
+            System.out.println("DEBUG: Medication in response - id: " + med.getId() + ", name: " + med.getName());
+        });
+
         // Convert days array to list
         List<Integer> daysList = null;
         if (box.getDays() != null && box.getDays().length > 0) {
@@ -348,7 +408,7 @@ public class MedicationBoxService {
                     .collect(Collectors.toList());
         }
 
-        return new MedicationBoxResponse(
+        MedicationBoxResponse response = new MedicationBoxResponse(
                 box.getId(),
                 box.getName(),
                 box.getDescription(),
@@ -358,6 +418,11 @@ public class MedicationBoxService {
                 box.getIntakeTiming(),
                 medications
         );
+
+        System.out.println("DEBUG: Response medications field: " + response.getMedications());
+        System.out.println("DEBUG: Response medications size: " + (response.getMedications() != null ? response.getMedications().size() : 0));
+
+        return response;
     }
 
     /* ================= VALIDATE ACCESS ================= */
@@ -386,3 +451,4 @@ public class MedicationBoxService {
         }
     }
 }
+

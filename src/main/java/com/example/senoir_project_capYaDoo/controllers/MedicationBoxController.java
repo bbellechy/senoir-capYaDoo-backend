@@ -110,10 +110,11 @@ public class MedicationBoxController {
             HttpServletRequest request,
             @PathVariable UUID boxId,
             @RequestParam(required = false) UUID masterMedicationId,
-            @RequestParam(required = false) String medicationName
+            @RequestParam(required = false) String medicationName,
+            @RequestParam(required = false) UUID medicationId
     ) {
         UUID userId = getUserId(request);
-        return service.addMedication(boxId, masterMedicationId, medicationName, userId);
+        return service.addMedication(boxId, masterMedicationId, medicationName, medicationId, userId);
     }
 
     // =========================
@@ -160,3 +161,5 @@ public class MedicationBoxController {
         dailyMedicationService.markBoxAsTaken(boxId, requesterId, date, period);
     }
 }
+
+
