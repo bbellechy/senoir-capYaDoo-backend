@@ -28,9 +28,15 @@ public class MasterMedicationService {
             dto.setId(m.getId());
             dto.setTradenameTh(m.getTradenameTh());
             dto.setTradenameEn(m.getTradenameEn());
+            dto.setBasicDoseForm(m.getBasicDoseForm());
+            dto.setDoseFormTh(m.getDoseFormTh());
+            dto.setDoseFormEn(m.getDoseFormEn());
             dto.setCategoryUse(m.getCategoryUse());
             dto.setLegislationClass(m.getLegislationClass());
             dto.setIndication(m.getIndication());
+            dto.setApprovalDate(m.getApprovalDate());
+            dto.setValidityDate(m.getValidityDate());
+            dto.setLicenseeName(m.getLicenseeName());
             return dto;
         }).collect(Collectors.toList());
 

@@ -3,7 +3,9 @@ package com.example.senoir_project_capYaDoo.entity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
@@ -13,8 +15,22 @@ import java.util.UUID;
 public class MasterMedicationEntity {
 
     @Id
-    @Column(columnDefinition = "uuid", nullable = false, updatable = false)
+    @GeneratedValue
+    @GenericGenerator(name = "uuid-generator", strategy = "org.hibernate.id.UUIDGenerator")
+    @Column(name = "id", updatable = false, nullable = false)
     private UUID id;
+
+    @Column(name = "tpu_code")
+    private String tpuCode;
+
+    @Column(name = "trade_name")
+    private String tradeName;
+
+    @Column(name = "approval_date")
+    private LocalDate approvalDate;
+
+    @Column(name = "validity_date")
+    private LocalDate validityDate;
 
     @Column(name = "tradename_th")
     private String tradenameTh;
@@ -37,6 +53,9 @@ public class MasterMedicationEntity {
     @Column(name = "legislation_class")
     private String legislationClass;
 
-    @Column(name = "indication")
+    @Column(name = "indication", columnDefinition = "text")
     private String indication;
+
+    @Column(name = "licensee_name")
+    private String licenseeName;
 }
