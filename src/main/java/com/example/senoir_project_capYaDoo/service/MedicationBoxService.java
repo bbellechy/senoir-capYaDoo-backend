@@ -24,12 +24,15 @@ import org.springframework.stereotype.Service;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Comparator;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 // Explicit import to avoid type resolution issues
 import java.util.Objects;
+import java.text.Normalizer;
 
 @Service
 @RequiredArgsConstructor
@@ -39,6 +42,18 @@ public class MedicationBoxService {
     private final MasterMedicationRepository masterMedicationRepository;
     private final MedicationRepository medicationRepository;
     private final CareRequestRepository careRequestRepository;
+
+    private static String canonicalizeName(String s) {
+        if (s == null) return "";
+        // Normalize unicode (helps with some device keyboards) and collapse whitespace
+        String n = Normalizer.normalize(s, Normalizer.Form.NFKC);
+        n = n.trim().replaceAll("\\s+", " ");
+        return n;
+    }
+
+    private static String canonicalKey(String s) {
+        return canonicalizeName(s).toLowerCase(Locale.ROOT);
+    }
 
     /* ================= CREATE ================= */
     @Transactional
@@ -247,12 +262,13 @@ public class MedicationBoxService {
                 item.setMasterMedication(userMed.getMasterMedicationEntity());
             } else {
                 // ถ้าไม่มี masterMedicationEntity → ใช้ medicationName
-                String medName = userMed.getName();
+                String medName = canonicalizeName(userMed.getName());
+                String medKey = canonicalKey(medName);
 
                 // Check if already exists (by name)
                 boolean exists = box.getItems().stream()
                         .anyMatch(i -> i.getMedicationName() != null
-                                && i.getMedicationName().equals(medName));
+                                && canonicalKey(i.getMedicationName()).equals(medKey));
                 if (exists) {
                     return mapToResponse(box);
                 }
@@ -281,15 +297,20 @@ public class MedicationBoxService {
         }
         // ถ้าไม่มี masterMedicationId แต่มี medicationName → ใช้ชื่อที่ user พิมพ์เอง
         else if (medicationName != null && !medicationName.isBlank()) {
+            String canonical = canonicalizeName(medicationName);
+            if (canonical.isBlank()) {
+                throw new RuntimeException("medicationName must not be blank");
+            }
+            String canonicalLower = canonicalKey(canonical);
             // Check if already exists (by name)
             boolean exists = box.getItems().stream()
                     .anyMatch(i -> i.getMedicationName() != null
-                            && i.getMedicationName().equals(medicationName));
+                            && canonicalKey(i.getMedicationName()).equals(canonicalLower));
             if (exists) {
                 return mapToResponse(box);
             }
 
-            item.setMedicationName(medicationName);
+            item.setMedicationName(canonical);
         }
         // ถ้าไม่มีทั้งสาม → error
         else {
@@ -354,7 +375,7 @@ public class MedicationBoxService {
         int itemsSize = items.size();
         System.out.println("DEBUG: Box " + box.getId() + " has " + itemsSize + " items");
 
-        Set<MedicationNameResponse> medications = items
+        List<MedicationNameResponse> medications = items
                 .stream()
                 .map(item -> {
                     System.out.println("DEBUG: Processing item " + item.getId() +
@@ -375,7 +396,7 @@ public class MedicationBoxService {
                     else if (item.getMedicationName() != null && !item.getMedicationName().isBlank()) {
                         return new MedicationNameResponse(
                                 item.getId(), // ใช้ item id แทน
-                                item.getMedicationName()
+                                canonicalizeName(item.getMedicationName())
                         );
                     }
                     // ถ้าไม่มีทั้งสอง → skip (ไม่ควรเกิดขึ้น)
@@ -386,7 +407,10 @@ public class MedicationBoxService {
                         );
                     }
                 })
-                .collect(Collectors.toSet());
+                .sorted(Comparator
+                        .comparing((MedicationNameResponse m) -> canonicalKey(m.getName()))
+                        .thenComparing(m -> m.getId() != null ? m.getId().toString() : ""))
+                .toList();
 
         System.out.println("DEBUG: Medications Set size: " + medications.size());
         medications.forEach(med -> {

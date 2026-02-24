@@ -10,7 +10,6 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 @Getter
@@ -26,5 +25,9 @@ public class MedicationBoxResponse {
     private List<Integer> days;          // 1-7 (Mon-Sun)
     private List<IntakePeriod> intakePeriods;  // MORNING, NOON, EVENING, BEDTIME
     private IntakeTiming intakeTiming;    // BEFORE_MEAL, AFTER_MEAL, etc.
-    private Set<MedicationNameResponse> medications;
+    /**
+     * Ordered list for stable UI rendering (sorted by name).
+     * (Using Set here caused unstable ordering and didn't actually de-dup because MedicationNameResponse had no equals/hashCode.)
+     */
+    private List<MedicationNameResponse> medications;
 }
