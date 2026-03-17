@@ -14,10 +14,11 @@ import com.example.senoir_project_capYaDoo.entity.NotificationSetting;
 import com.example.senoir_project_capYaDoo.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
-import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -36,17 +37,6 @@ public class DailyMedicationService {
     private final CareRequestRepository careRequestRepository;
 
     private static final int MEAL_OFFSET_MINUTES = 30;
-
-    private static String canonicalizeName(String s) {
-        if (s == null) return "";
-        String n = Normalizer.normalize(s, Normalizer.Form.NFKC);
-        n = n.trim().replaceAll("\\s+", " ");
-        return n;
-    }
-
-    private static String canonicalKey(String s) {
-        return canonicalizeName(s).toLowerCase(Locale.ROOT);
-    }
 
     // =========================
     // GET ยาที่ต้องกินในวันนั้น
@@ -194,6 +184,14 @@ public class DailyMedicationService {
             );
         }
 
+        // อนุญาตให้ยืนยันได้ทั้งวันนี้และวันก่อนหน้า (สำหรับกรณี "ทานล่าช้า" ย้อนวัน)
+        if (intake.getIntakeDate() != null && intake.getIntakeDate().isAfter(LocalDate.now())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Cannot confirm medication intake for a future date"
+            );
+        }
+
         if (intake.getStatus() == IntakeStatus.TAKEN) {
             return;
         }
@@ -260,6 +258,14 @@ public class DailyMedicationService {
             if (item.getMasterMedication() != null) {
                 MasterMedicationEntity masterMed = item.getMasterMedication();
                 med = medicationRepository.findByUserIdAndMasterMedicationEntity_Id(boxOwnerId, masterMed.getId())
+                        .map(existingMed -> {
+                            // ให้ยายังแสดงในรายการยาปกติ: ตั้ง isActive = true (คืนค่าเดิมถ้าถูกปิดไปจากรอบก่อน)
+                            if (!Boolean.TRUE.equals(existingMed.getIsActive())) {
+                                existingMed.setIsActive(true);
+                                medicationRepository.save(existingMed);
+                            }
+                            return existingMed;
+                        })
                         .orElseGet(() -> {
                             // Create new medications record from master_medication
                             // Set isActive = false to prevent it from showing in regular medication list
@@ -288,18 +294,25 @@ public class DailyMedicationService {
             // ถ้าไม่มี masterMedication แต่มี medicationName → สร้าง medications record จากชื่อที่ user พิมพ์เอง
             else if (item.getMedicationName() != null && !item.getMedicationName().isBlank()) {
                 // หา medications ที่มีชื่อตรงกันและไม่มี masterMedication (custom medication)
-                final String itemKey = canonicalKey(item.getMedicationName());
                 med = medicationRepository.findByUserId(boxOwnerId).stream()
-                        .filter(m -> canonicalKey(m.getName()).equals(itemKey)
+                        .filter(m -> m.getName().equals(item.getMedicationName())
                                 && m.getMasterMedicationEntity() == null)
                         .findFirst()
+                        .map(existingMed -> {
+                            // ให้ยายังแสดงในรายการยาปกติ: ตั้ง isActive = true (คืนค่าเดิมถ้าถูกปิดไปจากรอบก่อน)
+                            if (!Boolean.TRUE.equals(existingMed.getIsActive())) {
+                                existingMed.setIsActive(true);
+                                medicationRepository.save(existingMed);
+                            }
+                            return existingMed;
+                        })
                         .orElseGet(() -> {
                             // Create new medications record from custom name
                             // Set isActive = false to prevent it from showing in regular medication list
                             // This medication is only used for box intake tracking
                             MedicationsEntity newMed = new MedicationsEntity();
                             newMed.setUserId(boxOwnerId);
-                            newMed.setName(canonicalizeName(item.getMedicationName()));
+                            newMed.setName(item.getMedicationName());
                             newMed.setMasterMedicationEntity(null); // ไม่มี master
                             newMed.setDays(new Integer[]{1, 2, 3, 4, 5, 6, 7}); // Default: ทุกวัน
                             newMed.setRemainingQuantity(0); // Default: ไม่มีสต็อก
@@ -424,12 +437,6 @@ public class DailyMedicationService {
                 .stream()
                 .filter(intake -> intake.getMedicationId() != null
                         && medicationIds.contains(intake.getMedicationId()))
-                .sorted(Comparator
-                        .comparing((MedicationIntakeEntity i) -> {
-                            MedicationsEntity m = i.getMedication();
-                            return canonicalKey(m != null ? m.getName() : "");
-                        })
-                        .thenComparing(i -> i.getIntakeTime() != null ? i.getIntakeTime() : LocalTime.MIDNIGHT))
                 .toList();
     }
 
@@ -438,6 +445,14 @@ public class DailyMedicationService {
     // =========================
     @Transactional
     public void markBoxAsTaken(UUID boxId, UUID requesterId, LocalDate date, String periodRaw) {
+        // อนุญาตให้ยืนยันได้ทั้งวันนี้และวันก่อนหน้า (สำหรับกรณี "ทานล่าช้า" ย้อนวัน)
+        if (date != null && date.isAfter(LocalDate.now())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Cannot confirm medication intake for a future date"
+            );
+        }
+
         // Fetch box with items eagerly loaded
         MedicationBoxEntity box = medicationBoxRepository
                 .findById(boxId)
