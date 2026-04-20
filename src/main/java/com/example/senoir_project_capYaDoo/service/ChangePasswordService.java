@@ -14,7 +14,7 @@ public class ChangePasswordService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public void changePassword(String oldPassword, String newPassword) {
+    public void changePassword(String oldPassword, String newPassword, String confirmNewPassword) {
 
         String username = SecurityContextHolder.getContext()
                 .getAuthentication()
@@ -25,6 +25,10 @@ public class ChangePasswordService {
 
         if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
             throw new BadRequestException("Old password is incorrect");
+        }
+
+        if (!newPassword.equals(confirmNewPassword)) {
+            throw new BadRequestException("New password and confirm password do not match");
         }
 
         if (passwordEncoder.matches(newPassword, user.getPassword())) {

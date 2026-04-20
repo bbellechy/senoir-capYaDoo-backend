@@ -55,7 +55,8 @@ public class AuthController {
     ) {
         changePasswordService.changePassword(
                 request.getOldPassword(),
-                request.getNewPassword()
+                request.getNewPassword(),
+                request.getConfirmNewPassword()
         );
         return new MessageResponseDto("Password changed successfully");
     }
