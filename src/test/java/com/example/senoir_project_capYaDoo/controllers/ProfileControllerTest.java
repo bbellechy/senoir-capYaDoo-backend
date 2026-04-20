@@ -40,7 +40,7 @@ class ProfileControllerTest {
     @BeforeEach
     void setUp() {
         userId = UUID.randomUUID();
-        profileResponse = new ProfileResponse(userId, "testuser", "Test User");
+        profileResponse = new ProfileResponse(userId, "testuser", "Test User", "+66812345678");
     }
 
     @Test
@@ -54,7 +54,8 @@ class ProfileControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(userId.toString()))
                 .andExpect(jsonPath("$.username").value("testuser"))
-                .andExpect(jsonPath("$.fullName").value("Test User"));
+                .andExpect(jsonPath("$.fullName").value("Test User"))
+                .andExpect(jsonPath("$.phoneNumber").value("+66812345678"));
 
         verify(profileService).getProfileByUsername("testuser");
     }

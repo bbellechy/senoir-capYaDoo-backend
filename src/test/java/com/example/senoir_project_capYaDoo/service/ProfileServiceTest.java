@@ -35,6 +35,7 @@ class ProfileServiceTest {
         testUser.setId(UUID.randomUUID());
         testUser.setUsername(testUsername);
         testUser.setFullName("Test User");
+        testUser.setPhoneNumber("+66812345678");
     }
 
     @Test
@@ -50,6 +51,7 @@ class ProfileServiceTest {
         assertEquals(testUser.getId(), response.getId());
         assertEquals(testUser.getUsername(), response.getUsername());
         assertEquals(testUser.getFullName(), response.getFullName());
+        assertEquals(testUser.getPhoneNumber(), response.getPhoneNumber());
         verify(userRepository).findByUsername(testUsername);
     }
 

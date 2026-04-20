@@ -23,7 +23,8 @@ public class ProfileService {
         return new ProfileResponse(
                 user.getId(),
                 user.getUsername(),
-                user.getFullName()
+                user.getFullName(),
+                user.getPhoneNumber()
         );
     }
 }
