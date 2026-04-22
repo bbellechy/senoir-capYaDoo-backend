@@ -1,7 +1,9 @@
 package com.example.senoir_project_capYaDoo.controllers;
 
 import com.example.senoir_project_capYaDoo.dto.Profile.ProfileResponse;
+import com.example.senoir_project_capYaDoo.dto.Profile.ProfileUpdateRequest;
 import com.example.senoir_project_capYaDoo.service.ProfileService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,8 +17,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(controllers = ProfileController.class, excludeAutoConfiguration = {
@@ -34,13 +39,21 @@ class ProfileControllerTest {
     @MockBean
     private ProfileService profileService;
 
+    @Autowired
+    private ObjectMapper objectMapper;
+
     private ProfileResponse profileResponse;
+    private ProfileUpdateRequest profileUpdateRequest;
     private UUID userId;
 
     @BeforeEach
     void setUp() {
         userId = UUID.randomUUID();
         profileResponse = new ProfileResponse(userId, "testuser", "Test User", "+66812345678");
+        profileUpdateRequest = new ProfileUpdateRequest();
+        profileUpdateRequest.setUsername("testuser2");
+        profileUpdateRequest.setFullName("Updated User");
+        profileUpdateRequest.setPhoneNumber("0811111111");
     }
 
     @Test
@@ -58,6 +71,45 @@ class ProfileControllerTest {
                 .andExpect(jsonPath("$.phoneNumber").value("+66812345678"));
 
         verify(profileService).getProfileByUsername("testuser");
+    }
+
+    @Test
+    void testUpdateProfile_Success() throws Exception {
+        ProfileResponse updatedResponse = new ProfileResponse(userId, "testuser2", "Updated User", "+66811111111");
+        when(profileService.updateProfileByUsername(eq("testuser"), any(ProfileUpdateRequest.class)))
+                .thenReturn(updatedResponse);
+
+        mockMvc.perform(put("/api/profile")
+                        .requestAttr("username", "testuser")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(profileUpdateRequest)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("testuser2"))
+                .andExpect(jsonPath("$.fullName").value("Updated User"))
+                .andExpect(jsonPath("$.phoneNumber").value("+66811111111"));
+
+        verify(profileService).updateProfileByUsername(eq("testuser"), any(ProfileUpdateRequest.class));
+    }
+
+    @Test
+    void testPatchProfile_Success() throws Exception {
+        ProfileResponse updatedResponse = new ProfileResponse(userId, "testuser", "Patched User", "+66812345678");
+        ProfileUpdateRequest patchRequest = new ProfileUpdateRequest();
+        patchRequest.setFullName("Patched User");
+
+        when(profileService.updateProfileByUsername(eq("testuser"), any(ProfileUpdateRequest.class)))
+                .thenReturn(updatedResponse);
+
+        mockMvc.perform(patch("/api/profile")
+                        .requestAttr("username", "testuser")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(patchRequest)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("testuser"))
+                .andExpect(jsonPath("$.fullName").value("Patched User"))
+                .andExpect(jsonPath("$.phoneNumber").value("+66812345678"));
+
+        verify(profileService).updateProfileByUsername(eq("testuser"), any(ProfileUpdateRequest.class));
     }
 }
 
