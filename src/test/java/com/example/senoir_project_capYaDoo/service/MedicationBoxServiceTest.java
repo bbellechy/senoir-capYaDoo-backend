@@ -10,6 +10,7 @@ import com.example.senoir_project_capYaDoo.entity.CareRequestEntity;
 import com.example.senoir_project_capYaDoo.entity.MasterMedicationEntity;
 import com.example.senoir_project_capYaDoo.entity.MedicationBoxEntity;
 import com.example.senoir_project_capYaDoo.entity.MedicationBoxItemEntity;
+import com.example.senoir_project_capYaDoo.entity.MedicationsEntity;
 import com.example.senoir_project_capYaDoo.repository.CareRequestRepository;
 import com.example.senoir_project_capYaDoo.repository.MasterMedicationRepository;
 import com.example.senoir_project_capYaDoo.repository.MedicationBoxRepository;
@@ -282,6 +283,247 @@ class MedicationBoxServiceTest {
         assertEquals("No permission or medication box not found", exception.getMessage());
         verify(medicationBoxRepository).findByIdAndCreatedBy(boxId, userId);
         verify(medicationBoxRepository, never()).delete(any(MedicationBoxEntity.class));
+    }
+
+    @Test
+    void testAddMedication_WithMasterMedicationId() {
+        // Given
+        when(medicationBoxRepository.findByIdAndCreatedBy(boxId, userId)).thenReturn(Optional.of(box));
+        when(masterMedicationRepository.findById(masterMedicationId)).thenReturn(Optional.of(masterMedication));
+        when(medicationBoxRepository.save(any(MedicationBoxEntity.class))).thenReturn(box);
+
+        // When
+        MedicationBoxResponse response = medicationBoxService.addMedication(boxId, masterMedicationId, null, null, userId);
+
+        // Then
+        assertNotNull(response);
+        verify(masterMedicationRepository).findById(masterMedicationId);
+        verify(medicationBoxRepository, atLeastOnce()).save(box);
+    }
+
+    @Test
+    void testAddMedication_WithMedicationName() {
+        // Given
+        String medicationName = "New Custom Med";
+        when(medicationBoxRepository.findByIdAndCreatedBy(boxId, userId)).thenReturn(Optional.of(box));
+        when(medicationBoxRepository.save(any(MedicationBoxEntity.class))).thenReturn(box);
+
+        // When
+        MedicationBoxResponse response = medicationBoxService.addMedication(boxId, null, medicationName, null, userId);
+
+        // Then
+        assertNotNull(response);
+        verify(medicationBoxRepository, atLeastOnce()).save(box);
+    }
+
+    @Test
+    void testAddMedication_AlreadyExists() {
+        // Given
+        MedicationBoxItemEntity existingItem = new MedicationBoxItemEntity();
+        existingItem.setMasterMedication(masterMedication);
+        box.getItems().add(existingItem);
+        
+        when(medicationBoxRepository.findByIdAndCreatedBy(boxId, userId)).thenReturn(Optional.of(box));
+        when(masterMedicationRepository.findById(masterMedicationId)).thenReturn(Optional.of(masterMedication));
+
+        // When
+        MedicationBoxResponse response = medicationBoxService.addMedication(boxId, masterMedicationId, null, null, userId);
+
+        // Then
+        assertNotNull(response);
+        verify(medicationBoxRepository, never()).save(any(MedicationBoxEntity.class));
+    }
+
+    @Test
+    void testCreate_NoMedicationProvided_ThrowsException() {
+        // Given
+        MedicationBoxRequest request = new MedicationBoxRequest();
+        request.setName("New Box");
+        MedicationBoxItemRequest itemReq = new MedicationBoxItemRequest();
+        // itemReq has no masterMedId and no medicationName
+        request.setItems(List.of(itemReq));
+
+        when(medicationBoxRepository.save(any(MedicationBoxEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // When & Then
+        assertThrows(RuntimeException.class, () -> {
+            medicationBoxService.create(userId, request);
+        });
+    }
+
+    @Test
+    void testUpdate_BoxNotFound_ThrowsException() {
+        // Given
+        when(medicationBoxRepository.findByIdAndCreatedBy(boxId, userId)).thenReturn(Optional.empty());
+
+        // When & Then
+        assertThrows(RuntimeException.class, () -> {
+            medicationBoxService.update(boxId, userId, new MedicationBoxRequest());
+        });
+    }
+
+    @Test
+    void testDelete_BoxNotFound_ThrowsException() {
+        // Given
+        when(medicationBoxRepository.findByIdAndCreatedBy(boxId, userId)).thenReturn(Optional.empty());
+
+        // When & Then
+        assertThrows(RuntimeException.class, () -> {
+            medicationBoxService.delete(boxId, userId);
+        });
+    }
+
+    @Test
+    void testRemoveMedication_ItemNotFound_ThrowsException() {
+        // Given
+        UUID itemId = UUID.randomUUID();
+        when(medicationBoxRepository.findByIdAndCreatedBy(boxId, userId)).thenReturn(Optional.of(box));
+
+        // When & Then
+        assertThrows(RuntimeException.class, () -> {
+            medicationBoxService.removeMedication(boxId, itemId, userId);
+        });
+    }
+
+    @Test
+    void testAddMedication_MedicationNameBlank_ThrowsException() {
+        // Given
+        when(medicationBoxRepository.findByIdAndCreatedBy(boxId, userId)).thenReturn(Optional.of(box));
+
+        // When & Then
+        assertThrows(RuntimeException.class, () -> {
+            medicationBoxService.addMedication(boxId, null, "   ", null, userId);
+        });
+    }
+
+    @Test
+    void testAddMedication_MasterNotFound_ThrowsException() {
+        // Given
+        when(medicationBoxRepository.findByIdAndCreatedBy(boxId, userId)).thenReturn(Optional.of(box));
+        when(masterMedicationRepository.findById(masterMedicationId)).thenReturn(Optional.empty());
+
+        // When & Then
+        assertThrows(IllegalArgumentException.class, () -> {
+            medicationBoxService.addMedication(boxId, masterMedicationId, null, null, userId);
+        });
+    }
+
+    @Test
+    void testAddMedication_WithMedicationId_Success() {
+        // Given
+        UUID medId = UUID.randomUUID();
+        MedicationsEntity userMed = new MedicationsEntity();
+        userMed.setId(medId);
+        userMed.setName("User Med");
+        userMed.setMasterMedicationEntity(null);
+        
+        when(medicationBoxRepository.findByIdAndCreatedBy(boxId, userId)).thenReturn(Optional.of(box));
+        when(medicationRepository.findByIdAndUserId(medId, userId)).thenReturn(Optional.of(userMed));
+        when(medicationBoxRepository.save(any(MedicationBoxEntity.class))).thenAnswer(i -> i.getArgument(0));
+
+        // When
+        MedicationBoxResponse response = medicationBoxService.addMedication(boxId, null, null, medId, userId);
+
+        // Then
+        assertNotNull(response);
+        verify(medicationBoxRepository, atLeastOnce()).save(any(MedicationBoxEntity.class));
+    }
+
+    @Test
+    void testRemoveMedication_Success() {
+        // Given
+        UUID itemId = UUID.randomUUID();
+        MedicationBoxItemEntity item = new MedicationBoxItemEntity();
+        item.setId(itemId);
+        box.getItems().add(item);
+        
+        when(medicationBoxRepository.findByIdAndCreatedBy(boxId, userId)).thenReturn(Optional.of(box));
+        when(medicationBoxRepository.save(any(MedicationBoxEntity.class))).thenAnswer(i -> i.getArgument(0));
+
+        // When
+        MedicationBoxResponse response = medicationBoxService.removeMedication(boxId, itemId, userId);
+
+        // Then
+        assertNotNull(response);
+        assertTrue(box.getItems().isEmpty());
+    }
+
+    @Test
+    void testCreate_WithMasterMedication() {
+        // Given
+        UUID masterId = UUID.randomUUID();
+        MedicationBoxItemRequest itemRequest = new MedicationBoxItemRequest();
+        itemRequest.setMasterMedicationId(masterId);
+        request.setItems(Arrays.asList(itemRequest));
+
+        MasterMedicationEntity master = new MasterMedicationEntity();
+        master.setId(masterId);
+        when(masterMedicationRepository.findById(masterId)).thenReturn(Optional.of(master));
+        when(medicationBoxRepository.save(any(MedicationBoxEntity.class))).thenAnswer(i -> i.getArgument(0));
+
+        // When
+        MedicationBoxResponse response = medicationBoxService.create(userId, request);
+
+        // Then
+        assertNotNull(response);
+    }
+
+    @Test
+    void testAddMedication_WithMasterMedication() {
+        // Given
+        UUID masterId = UUID.randomUUID();
+        when(medicationBoxRepository.findByIdAndCreatedBy(boxId, userId)).thenReturn(Optional.of(box));
+        when(masterMedicationRepository.findById(masterId)).thenReturn(Optional.of(new MasterMedicationEntity()));
+        // Note: We need to stub findByIdAndCreatedBy twice because it's called twice in addMedication
+        when(medicationBoxRepository.findByIdAndCreatedBy(boxId, userId)).thenReturn(Optional.of(box));
+
+        // When
+        MedicationBoxResponse response = medicationBoxService.addMedication(boxId, masterId, null, null, userId);
+
+        // Then
+    }
+
+    @Test
+    void testUpdate_FullUpdate() {
+        // Given
+        request.setName("New Box Name");
+        request.setDescription("New Description");
+        
+        MedicationBoxItemRequest newItemReq = new MedicationBoxItemRequest();
+        newItemReq.setMedicationName("New Custom Med");
+        request.setItems(Arrays.asList(newItemReq));
+
+        when(medicationBoxRepository.findByIdAndCreatedBy(boxId, userId)).thenReturn(Optional.of(box));
+
+        // When
+        MedicationBoxResponse response = medicationBoxService.update(boxId, userId, request);
+
+        // Then
+        assertEquals("New Box Name", box.getName());
+        assertEquals("New Description", box.getDescription());
+        assertEquals(1, box.getItems().size());
+        assertEquals("New Custom Med", box.getItems().iterator().next().getMedicationName());
+    }
+
+    @Test
+    void testAddMedication_CustomMedication() {
+        // Given
+        UUID customMedId = UUID.randomUUID();
+        MedicationsEntity customMed = new MedicationsEntity();
+        customMed.setId(customMedId);
+        customMed.setName("Custom Medication Name");
+        customMed.setMasterMedicationEntity(null);
+
+        when(medicationBoxRepository.findByIdAndCreatedBy(boxId, userId)).thenReturn(Optional.of(box));
+        when(medicationRepository.findByIdAndUserId(customMedId, userId)).thenReturn(Optional.of(customMed));
+        // Note: Called twice in addMedication loop
+        when(medicationBoxRepository.findByIdAndCreatedBy(boxId, userId)).thenReturn(Optional.of(box));
+
+        // When
+        MedicationBoxResponse response = medicationBoxService.addMedication(boxId, null, null, customMedId, userId);
+
+        // Then
+        assertNotNull(response);
     }
 }
 

@@ -248,7 +248,21 @@ public class DailyMedicationService {
 
         int today = date.getDayOfWeek().getValue(); // 1–7 (1=Mon, 7=Sun)
 
-        // Collect medication IDs that will be used for filtering
+        // Collect medication IDs in this box first to use for boxAlreadyTaken logic
+        final Set<UUID> boxMedicationIds = new java.util.HashSet<>();
+        for (MedicationBoxItemEntity item : items) {
+            if (item.getMasterMedication() != null) {
+                boxMedicationIds.add(item.getMasterMedication().getId());
+            } else if (item.getMedicationName() != null && !item.getMedicationName().isBlank()) {
+                // For custom medications, we'll try to find a match in the user's medications
+                medicationRepository.findByUserId(boxOwnerId).stream()
+                        .filter(m -> m.getName().equalsIgnoreCase(item.getMedicationName())
+                                && m.getMasterMedicationEntity() == null)
+                        .findFirst()
+                        .ifPresent(m -> boxMedicationIds.add(m.getId()));
+            }
+        }
+
         Set<UUID> medicationIds = new java.util.HashSet<>();
 
         for (MedicationBoxItemEntity item : items) {
@@ -390,10 +404,14 @@ public class DailyMedicationService {
                     // โดยตรวจสอบว่ามี intake ใดๆ ในกล่องนี้ที่ status = TAKEN ในวันนี้หรือไม่
                     // แต่ไม่รวมยาที่กำลังสร้าง intake ใหม่ (med.getId()) เพื่อป้องกันการตรวจสอบผิดพลาด
                     boolean boxAlreadyTaken = false;
-                    if (!medicationIds.isEmpty()) {
+                    if (!boxMedicationIds.isEmpty()) {
                         // ตรวจสอบเฉพาะ intake ของยาอื่นๆ ในกล่อง (ไม่รวมยาที่กำลังสร้าง intake ใหม่)
-                        Set<UUID> otherMedicationIds = new java.util.HashSet<>(medicationIds);
-                        otherMedicationIds.remove(med.getId()); // ลบยาที่กำลังสร้าง intake ใหม่ออก
+                        Set<UUID> otherMedicationIds = new java.util.HashSet<>(boxMedicationIds);
+                        // Try to find the medication ID for the current med (either master ID or its own ID)
+                        if (med.getMasterMedicationEntity() != null) {
+                            otherMedicationIds.remove(med.getMasterMedicationEntity().getId());
+                        }
+                        otherMedicationIds.remove(med.getId());
 
                         if (!otherMedicationIds.isEmpty()) {
                             List<MedicationIntakeEntity> existingIntakes = intakeRepository

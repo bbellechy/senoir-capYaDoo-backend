@@ -324,5 +324,41 @@ class MedicationServiceTest {
         assertEquals("Medication not found", exception.getMessage());
         verify(medicationRepository).findByIdAndUserId(medicationId, userId);
     }
+
+    @Test
+    void testCreateMedication_NoStartDate_DefaultsToToday() {
+        // Given
+        medicationRequest.setStartDate(null);
+        when(medicationRepository.save(any(MedicationsEntity.class))).thenAnswer(i -> i.getArgument(0));
+
+        // When
+        MedicationsEntity result = medicationService.createMedication(medicationRequest);
+
+        // Then
+        assertEquals(LocalDate.now(), result.getStartDate());
+    }
+
+    @Test
+    void testSearchMedication_Keyword_FiltersInactive() {
+        // Given
+        String keyword = "test";
+        MedicationsEntity inactiveMed = new MedicationsEntity();
+        inactiveMed.setName("test 1");
+        inactiveMed.setIsActive(false);
+        
+        MedicationsEntity activeMed = new MedicationsEntity();
+        activeMed.setName("test 2");
+        activeMed.setIsActive(true);
+
+        when(medicationRepository.findByUserIdAndNameContainingIgnoreCase(userId, keyword))
+                .thenReturn(Arrays.asList(inactiveMed, activeMed));
+
+        // When
+        List<MedicationsEntity> results = medicationService.searchMedication(userId, keyword);
+
+        // Then
+        assertEquals(1, results.size());
+        assertEquals("test 2", results.get(0).getName());
+    }
 }
 

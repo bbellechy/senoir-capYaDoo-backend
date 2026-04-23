@@ -99,5 +99,18 @@ class DailyMedicationControllerTest {
 
         verify(dailyMedicationService).markAsTaken(intakeId, userId);
     }
+
+    @Test
+    void testGetDaily_NoUserIdInRequest() throws Exception {
+        mockMvc.perform(get("/api/daily-medication")
+                        .param("date", date.toString()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void testTake_NoUserIdInRequest() throws Exception {
+        mockMvc.perform(post("/api/daily-medication/{id}/take", intakeId))
+                .andExpect(status().isUnauthorized());
+    }
 }
 

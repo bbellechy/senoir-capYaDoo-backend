@@ -11,11 +11,13 @@ import java.util.Map;
 @Service
 public class VoiceService {
 
-    private final WebClient webClient =
-            WebClient.create("http://localhost:8000");
+    private final WebClient webClient;
+
+    public VoiceService(WebClient.Builder webClientBuilder) {
+        this.webClient = webClientBuilder.baseUrl("http://localhost:8000").build();
+    }
 
     public Map<String, Object> processVoice(MultipartFile file) {
-
         return webClient.post()
                 .uri("/ai/voice-intent")
                 .contentType(MediaType.MULTIPART_FORM_DATA)
