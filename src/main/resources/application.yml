@@ -33,3 +33,8 @@ spring:
 jwt:
   secret: b9AtmbKssOucpmuFBpnu630OU0Kzd7YJL4CYb5LMKLmjqIYVzZbRHZgRECBcUs70
   expiration-ms: 2592000000   # 30 วัน (30 * 24 * 60 * 60 * 1000)
+
+otp:
+  ttl-minutes: 5
+  reset-token-ttl-minutes: 10
+

@@ -7,5 +7,6 @@ import lombok.Setter;
 public class RegisterRequestDto {
     private String username;
     private String fullName;
+    private String phoneNumber;
     private String password;
 }

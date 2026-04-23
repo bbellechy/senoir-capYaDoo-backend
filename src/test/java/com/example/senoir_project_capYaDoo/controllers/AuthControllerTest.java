@@ -1,12 +1,15 @@
 package com.example.senoir_project_capYaDoo.controllers;
 
 import com.example.senoir_project_capYaDoo.dto.ChangePassword.ChangePasswordRequestDto;
+import com.example.senoir_project_capYaDoo.dto.ForgotPassword.RequestOtpRequestDto;
+import com.example.senoir_project_capYaDoo.dto.ForgotPassword.ResetPasswordRequestDto;
+import com.example.senoir_project_capYaDoo.dto.ForgotPassword.VerifyOtpRequestDto;
 import com.example.senoir_project_capYaDoo.dto.login.LoginRequestDto;
 import com.example.senoir_project_capYaDoo.dto.login.LoginResponseDto;
 import com.example.senoir_project_capYaDoo.dto.register.RegisterRequestDto;
-import com.example.senoir_project_capYaDoo.dto.register.RegisterResponseDto;
 import com.example.senoir_project_capYaDoo.config.TestSecurityConfig;
 import com.example.senoir_project_capYaDoo.service.ChangePasswordService;
+import com.example.senoir_project_capYaDoo.service.ForgotPasswordService;
 import com.example.senoir_project_capYaDoo.service.LoginService;
 import com.example.senoir_project_capYaDoo.service.UserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -20,7 +23,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -47,18 +49,25 @@ class AuthControllerTest {
     @MockBean
     private ChangePasswordService changePasswordService;
 
+    @MockBean
+    private ForgotPasswordService forgotPasswordService;
+
     @Autowired
     private ObjectMapper objectMapper;
 
     private RegisterRequestDto registerRequest;
     private LoginRequestDto loginRequest;
     private ChangePasswordRequestDto changePasswordRequest;
+    private RequestOtpRequestDto requestOtpRequest;
+    private VerifyOtpRequestDto verifyOtpRequest;
+    private ResetPasswordRequestDto resetPasswordRequest;
 
     @BeforeEach
     void setUp() {
         registerRequest = new RegisterRequestDto();
         registerRequest.setUsername("testuser");
         registerRequest.setFullName("Test User");
+        registerRequest.setPhoneNumber("0812345678");
         registerRequest.setPassword("password123");
 
         loginRequest = new LoginRequestDto();
@@ -68,12 +77,25 @@ class AuthControllerTest {
         changePasswordRequest = new ChangePasswordRequestDto();
         changePasswordRequest.setOldPassword("oldPassword");
         changePasswordRequest.setNewPassword("newPassword");
+        changePasswordRequest.setConfirmNewPassword("newPassword");
+
+        requestOtpRequest = new RequestOtpRequestDto();
+        requestOtpRequest.setPhoneNumber("0812345678");
+
+        verifyOtpRequest = new VerifyOtpRequestDto();
+        verifyOtpRequest.setPhoneNumber("0812345678");
+        verifyOtpRequest.setOtpCode("123456");
+
+        resetPasswordRequest = new ResetPasswordRequestDto();
+        resetPasswordRequest.setResetToken("token-123");
+        resetPasswordRequest.setNewPassword("newPassword");
+        resetPasswordRequest.setConfirmNewPassword("newPassword");
     }
 
     @Test
     void testRegister_Success() throws Exception {
         // Given
-        doNothing().when(userService).register(anyString(), anyString(), anyString());
+        doNothing().when(userService).register(anyString(), anyString(), anyString(), anyString());
 
         // When & Then
         mockMvc.perform(post("/api/auth/register")
@@ -82,9 +104,10 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Register success"))
                 .andExpect(jsonPath("$.username").value("testuser"))
-                .andExpect(jsonPath("$.fullName").value("Test User"));
+                .andExpect(jsonPath("$.fullName").value("Test User"))
+                .andExpect(jsonPath("$.phoneNumber").value("0812345678"));
 
-        verify(userService).register("testuser", "Test User", "password123");
+        verify(userService).register("testuser", "Test User", "0812345678", "password123");
     }
 
     @Test
@@ -106,7 +129,7 @@ class AuthControllerTest {
     @Test
     void testChangePassword_Success() throws Exception {
         // Given
-        doNothing().when(changePasswordService).changePassword(anyString(), anyString());
+        doNothing().when(changePasswordService).changePassword(anyString(), anyString(), anyString());
 
         // When & Then
         mockMvc.perform(put("/api/auth/change-password")
@@ -115,7 +138,47 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Password changed successfully"));
 
-        verify(changePasswordService).changePassword("oldPassword", "newPassword");
+        verify(changePasswordService).changePassword("oldPassword", "newPassword", "newPassword");
+    }
+
+    @Test
+    void testRequestForgotPasswordOtp_Success() throws Exception {
+        doNothing().when(forgotPasswordService).requestOtp(anyString());
+
+        mockMvc.perform(post("/api/auth/forgot-password/request-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestOtpRequest)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("OTP sent successfully"));
+
+        verify(forgotPasswordService).requestOtp("0812345678");
+    }
+
+    @Test
+    void testVerifyForgotPasswordOtp_Success() throws Exception {
+        when(forgotPasswordService.verifyOtp(anyString(), anyString())).thenReturn("token-123");
+
+        mockMvc.perform(post("/api/auth/forgot-password/verify-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(verifyOtpRequest)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("OTP verified successfully"))
+                .andExpect(jsonPath("$.resetToken").value("token-123"));
+
+        verify(forgotPasswordService).verifyOtp("0812345678", "123456");
+    }
+
+    @Test
+    void testForgotPasswordReset_Success() throws Exception {
+        doNothing().when(forgotPasswordService).resetPassword(anyString(), anyString(), anyString());
+
+        mockMvc.perform(post("/api/auth/forgot-password/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(resetPasswordRequest)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Password reset successfully"));
+
+        verify(forgotPasswordService).resetPassword("token-123", "newPassword", "newPassword");
     }
 }
 

@@ -76,7 +76,7 @@ class ChangePasswordServiceTest {
         when(userRepository.save(any(UsersEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // When
-        changePasswordService.changePassword(oldPassword, newPassword);
+        changePasswordService.changePassword(oldPassword, newPassword, newPassword);
 
         // Then
         ArgumentCaptor<UsersEntity> userCaptor = ArgumentCaptor.forClass(UsersEntity.class);
@@ -95,7 +95,7 @@ class ChangePasswordServiceTest {
 
         // When & Then
         RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            changePasswordService.changePassword(oldPassword, newPassword);
+            changePasswordService.changePassword(oldPassword, newPassword, newPassword);
         });
 
         assertEquals("User not found", exception.getMessage());
@@ -112,7 +112,7 @@ class ChangePasswordServiceTest {
 
         // When & Then
         BadRequestException exception = assertThrows(BadRequestException.class, () -> {
-            changePasswordService.changePassword(oldPassword, newPassword);
+            changePasswordService.changePassword(oldPassword, newPassword, newPassword);
         });
 
         assertEquals("Old password is incorrect", exception.getMessage());
@@ -130,7 +130,7 @@ class ChangePasswordServiceTest {
 
         // When & Then
         BadRequestException exception = assertThrows(BadRequestException.class, () -> {
-            changePasswordService.changePassword(oldPassword, newPassword);
+            changePasswordService.changePassword(oldPassword, newPassword, newPassword);
         });
 
         assertEquals("New password must be different from old password", exception.getMessage());
