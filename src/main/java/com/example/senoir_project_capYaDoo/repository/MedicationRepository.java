@@ -1,6 +1,5 @@
 package com.example.senoir_project_capYaDoo.repository;
 
-
 import com.example.senoir_project_capYaDoo.entity.MedicationsEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -21,5 +20,6 @@ public interface MedicationRepository extends JpaRepository<MedicationsEntity, U
 
     Optional<MedicationsEntity> findByUserIdAndMasterMedicationEntity_Id(UUID userId, UUID masterMedicationId);
 
-    List<MedicationsEntity> findByUserIdAndMasterMedicationEntity_IdIn(UUID userId, java.util.Set<UUID> masterMedicationIds);
+    List<MedicationsEntity> findByUserIdAndMasterMedicationEntity_IdIn(UUID userId,
+            java.util.Set<UUID> masterMedicationIds);
 }

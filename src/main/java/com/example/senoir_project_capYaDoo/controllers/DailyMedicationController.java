@@ -51,6 +51,16 @@ public class DailyMedicationController {
         UUID userId = getUserId(request);
         service.markAsTaken(id, userId);
     }
+
+    @PostMapping("/{id}/overdue")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markOverdue(
+            HttpServletRequest request,
+            @PathVariable UUID id
+    ) {
+        UUID userId = getUserId(request);
+        service.markAsOverdue(id, userId);
+    }
 }
 
 

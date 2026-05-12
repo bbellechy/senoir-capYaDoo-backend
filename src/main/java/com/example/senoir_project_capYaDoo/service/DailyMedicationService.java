@@ -192,11 +192,25 @@ public class DailyMedicationService {
             );
         }
 
-        if (intake.getStatus() == IntakeStatus.TAKEN) {
+        if (intake.getStatus() == IntakeStatus.TAKEN || intake.getStatus() == IntakeStatus.TAKEN_LATE) {
             return;
         }
 
-        intake.setStatus(IntakeStatus.TAKEN);
+        // Determine if it's late
+        boolean isLate = false;
+        if (intake.getStatus() == IntakeStatus.OVERDUE) {
+            isLate = true;
+        } else {
+            LocalDate today = LocalDate.now();
+            LocalTime now = LocalTime.now();
+            if (intake.getIntakeDate().isBefore(today)) {
+                isLate = true;
+            } else if (intake.getIntakeDate().isEqual(today) && now.isAfter(intake.getIntakeTime())) {
+                isLate = true;
+            }
+        }
+
+        intake.setStatus(isLate ? IntakeStatus.TAKEN_LATE : IntakeStatus.TAKEN);
         intake.setTakenAt(LocalDateTime.now());
 
         MedicationsEntity med = intake.getMedication();
@@ -513,8 +527,22 @@ public class DailyMedicationService {
                 };
                 if (!inPeriod) continue;
             }
-            if (intake.getStatus() != IntakeStatus.TAKEN) {
-                intake.setStatus(IntakeStatus.TAKEN);
+            if (intake.getStatus() != IntakeStatus.TAKEN && intake.getStatus() != IntakeStatus.TAKEN_LATE) {
+                // Determine if it's late
+                boolean isLate = false;
+                if (intake.getStatus() == IntakeStatus.OVERDUE) {
+                    isLate = true;
+                } else {
+                    LocalDate today = LocalDate.now();
+                    LocalTime now = LocalTime.now();
+                    if (intake.getIntakeDate().isBefore(today)) {
+                        isLate = true;
+                    } else if (intake.getIntakeDate().isEqual(today) && now.isAfter(intake.getIntakeTime())) {
+                        isLate = true;
+                    }
+                }
+
+                intake.setStatus(isLate ? IntakeStatus.TAKEN_LATE : IntakeStatus.TAKEN);
                 intake.setTakenAt(LocalDateTime.now());
 
                 // Eagerly load medication if not already loaded
@@ -535,6 +563,29 @@ public class DailyMedicationService {
         }
     }
 
+    @Transactional
+    public void markAsOverdue(UUID intakeId, UUID requesterId) {
+
+        MedicationIntakeEntity intake = intakeRepository.findById(intakeId)
+                .orElseThrow(() -> new NoSuchElementException("Intake not found"));
+
+        // security check
+        if (!intake.getUserId().equals(requesterId)) {
+            throw new AccessDeniedException("Not owner");
+        }
+
+        // กัน future / already taken
+        if (intake.getStatus() == IntakeStatus.TAKEN || intake.getStatus() == IntakeStatus.TAKEN_LATE) {
+            return;
+        }
+
+        if (intake.getStatus() == IntakeStatus.OVERDUE) {
+            return;
+        }
+
+        intake.setStatus(IntakeStatus.OVERDUE);
+    }
+    
     private Set<LocalTime> computeIntakeTimesFromSchedule(String periodsCsv, IntakeTiming timing) {
         if (periodsCsv == null || periodsCsv.isBlank()) {
             return Collections.emptySet();
